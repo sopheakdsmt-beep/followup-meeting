@@ -1,5 +1,6 @@
 python-telegram-bot==21.1.1
 pdfplumber==0.11.10
 pandas==2.2.2
+python-dateutil==2.9.0.post0
 Flask==3.0.3
 psycopg2-binary==2.9.9
