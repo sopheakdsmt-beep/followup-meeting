@@ -43,13 +43,16 @@ def contains_target(text):
     return False
 
 def parse_date_string(date_str):
+    if not date_str:
+        return "Unknown Date", "Unknown Time"
     try:
         clean_date = date_str.replace(' at ', ' ')
         dt = dateutil.parser.parse(clean_date)
         return dt.strftime("%Y-%m-%d"), dt.strftime("%H:%M")
     except Exception as e:
         print(f"Failed to parse date: {date_str} - {e}")
-        return None, None
+        # Fallback to the raw text so we never skip a valid meeting!
+        return date_str.strip(), "N/A"
 
 def process_pdf(file_path):
     matches = []
