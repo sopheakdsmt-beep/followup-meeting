@@ -6,10 +6,10 @@ import dateutil.parser
 # The target keywords to look for in the "អ្នកចូលរួម" (Participants) column
 TARGET_KEYWORDS = [
     "ការិ.សវន២",
-    "ការ.សវន២",  # Alternative OCR extraction without vowel
-    "ការ.សវនកម២", # Alternative OCR extraction seen in sample
+    "ការ.សវន២",
+    "ការ.សវនកម២",
     "លោក-លោកស្រីប្រធានការិយាល័យ",
-    "ប្រធានការិយាល័យ", # Broadened slightly for OCR robustness
+    "ប្រធានការិយាល័យ",
     "លោក-លោកស្រីអនុប្រធានការិយាល័យ",
     "អនុប្រធានការិយាល័យ",
     "ប្រធានការិយាល័យទាំងអស់",
@@ -19,28 +19,31 @@ TARGET_KEYWORDS = [
 def clean_khmer_text(text):
     if not text:
         return ""
-    # Remove zero-width characters and extra spaces often found in PDF OCR
     text = text.replace('\x00', '')
     text = text.replace('\u200b', '')
     return text.strip()
 
+def normalize_text_for_match(text):
+    if not text: 
+        return ""
+    # Remove all whitespace, newlines, and common punctuation for a bulletproof substring match
+    return re.sub(r'[\s\u200b\x00\-\.,]', '', text)
+
 def contains_target(text):
     if not text:
         return False
-    text = clean_khmer_text(text)
+    
+    # Normalize text to remove hidden spaces, newlines, or punctuation inside words
+    norm_text = normalize_text_for_match(text)
     
     for kw in TARGET_KEYWORDS:
-        if kw in text:
+        norm_kw = normalize_text_for_match(kw)
+        if norm_kw in norm_text:
             return True
     return False
 
 def parse_date_string(date_str):
-    """
-    Parses 'Tuesday, 23 June 2026 at 03:00' 
-    Returns ('2026-06-23', '03:00')
-    """
     try:
-        # Remove 'at' to make it easier for dateutil
         clean_date = date_str.replace(' at ', ' ')
         dt = dateutil.parser.parse(clean_date)
         return dt.strftime("%Y-%m-%d"), dt.strftime("%H:%M")
@@ -49,10 +52,6 @@ def parse_date_string(date_str):
         return None, None
 
 def process_pdf(file_path):
-    """
-    Reads the PDF, looks for meetings with target participants,
-    and returns a list of dictionaries with meeting details.
-    """
     matches = []
     try:
         with pdfplumber.open(file_path) as pdf:
@@ -60,14 +59,14 @@ def process_pdf(file_path):
                 tables = page.extract_tables()
                 for table in tables:
                     for row in table:
-                        if len(row) >= 6:
+                        # Be more lenient with columns (some PDFs merge the notes column)
+                        if row and len(row) >= 5:
                             date_time_col = clean_khmer_text(row[0])
                             subject_col = clean_khmer_text(row[1])
                             chairman_col = clean_khmer_text(row[2])
                             participants_col = clean_khmer_text(row[3])
                             location_col = clean_khmer_text(row[4])
                             
-                            # Skip header rows or empty rows
                             if not date_time_col or "Date" in date_time_col:
                                 continue
                                 
